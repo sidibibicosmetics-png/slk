@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght=400;700;900&family=Space+Grotesk:wght=300;400;500;700&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#050505;color:#fff;font-family:'Space Grotesk',sans-serif;overflow-x:hidden;min-height:100vh}
+  #loader{position:fixed;inset:0;background:#050505;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity 1s ease}
+  #loader.fade-out{opacity:0;pointer-events:none}
+  .eye-svg{width:120px;height:80px}
+  #loader-text{font-family:'Orbitron',monospace;color:#A855F7;font-size:13px;letter-spacing:6px;margin:24px 0 16px;animation:pulse 1.5s ease-in-out infinite}
+  #loader-bar{width:200px;height:2px;background:#1a1a1a;border-radius:2px;overflow:hidden}
+  #loader-fill{height:100%;width:0%;background:linear-gradient(90deg,#8B5CF6,#C084FC);transition:width 0.05s linear;border-radius:2px}
+  #loader-pct{font-family:'Orbitron',monospace;font-size:11px;color:#8B5CF6;margin-top:8px}
+
+  #app{opacity:0;transition:opacity 1s ease}
+  #app.visible{opacity:1}
+
+  canvas#bg{position:fixed;inset:0;z-index:0}
+  section{position:relative;z-index:10}
+
+  #hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px;text-align:center}
+  .eye-container{position:relative;width:200px;height:200px;margin:0 auto 40px;cursor:pointer}
+  .eye-glow{position:absolute;inset:-30px;border-radius:50%;background:radial-gradient(circle,rgba(168,85,247,0.3) 0%,transparent 70%);animation:eyepulse 3s ease-in-out infinite}
+  #mainEye{width:200px;height:200px}
+  .ring{position:absolute;border-radius:50%;border:1px solid rgba(168,85,247,0.3);animation:rotatering 8s linear infinite}
+  .ring1{inset:-20px;animation-duration:8s}
+  .ring2{inset:-40px;animation-duration:12s;animation-direction:reverse;border-style:dashed}
+  .ring3{inset:-60px;animation-duration:20s;border-color:rgba(168,85,247,0.15)}
+
+  .title-group{margin-bottom:32px}
+  .title-1{font-family:'Orbitron',monospace;font-size:clamp(36px,6vw,72px);font-weight:900;letter-spacing:4px;line-height:1;background:linear-gradient(135deg,#fff 0%,#C084FC 50%,#8B5CF6 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+  .title-2{font-family:'Orbitron',monospace;font-size:clamp(36px,6vw,72px);font-weight:900;letter-spacing:4px;line-height:1;color:#fff;margin-top:4px}
+  .sub{font-size:clamp(12px,2vw,15px);letter-spacing:8px;color:#A855F7;margin-top:20px;font-weight:300}
+
+  #cta-btn{margin-top:40px;padding:16px 48px;background:transparent;border:1px solid #8B5CF6;color:#fff;font-family:'Orbitron',monospace;font-size:13px;letter-spacing:4px;cursor:pointer;position:relative;overflow:hidden;transition:all 0.3s;border-radius:2px}
+  #cta-btn:hover{box-shadow:0 0 30px rgba(168,85,247,0.6),inset 0 0 30px rgba(168,85,247,0.1);transform:scale(1.05);border-color:#C084FC}
+
+  #quest{display:none;padding:60px 20px;max-width:800px;margin:0 auto}
+  #quest.active{display:block}
+
+  .section-title{font-family:'Orbitron',monospace;font-size:clamp(14px,2vw,18px);letter-spacing:6px;color:#A855F7;text-align:center;margin-bottom:8px}
+  .section-sub{text-align:center;font-size:13px;color:#6b7280;margin-bottom:40px;letter-spacing:2px}
+
+  /* Task Stack Layout derived from image_52fc6a.png */
+  .quest-stack{display:flex;flex-direction:column;gap:1px;background:rgba(255,255,255,0.05);border:1px solid rgba(139,92,246,0.2);border-radius:4px;overflow:hidden;margin-bottom:40px}
+  .task-row{background:#0a0a0f;padding:24px;border-bottom:1px solid rgba(255,255,255,0.05);transition:all 0.3s}
+  .task-header{display:flex;align-items:center;justify-content:space-between;width:100%}
+  .task-left{display:flex;align-items:center;gap:20px;flex:1}
+  .task-num{font-family:'Orbitron',monospace;border:1px solid rgba(139,92,246,0.4);padding:6px 12px;font-size:13px;color:#8B5CF6;border-radius:2px;min-width:40px;text-align:center}
+  .task-title-text{font-size:16px;font-weight:500;letter-spacing:0.5px}
+  .task-desc-text{font-size:12px;color:#4b526d;margin-top:4px}
+  .task-status-badge{font-family:'Orbitron',monospace;font-size:11px;letter-spacing:2px;padding:4px 12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.1);color:#6b7280;border-radius:2px}
+  
+  /* Progress-based State Toggles */
+  .task-row.active-step{background:#0e0d1a;border-left:2px solid #8B5CF6}
+  .task-row.active-step .task-status-badge{color:#8B5CF6;border-color:#8B5CF6;background:rgba(139,92,246,0.05)}
+  .task-row.completed-step .task-status-badge{color:#10B981;border-color:#10B981;background:rgba(16,185,129,0.05)}
+
+  .task-body{margin-top:24px;padding-left:60px;display:none;flex-direction:column;gap:20px}
+  .task-row.active-step .task-body{display:flex}
+
+  /* Core Inputs & Action Elements */
+  .action-btn{align-self:flex-start;padding:12px 24px;background:#3b2d75;border:1px solid #5b46b3;color:#fff;font-family:'Orbitron',monospace;font-size:12px;letter-spacing:2px;cursor:pointer;border-radius:2px;display:flex;align-items:center;gap:8px;text-decoration:none;transition:all 0.2s}
+  .action-btn:hover{background:#4c3a96}
+  
+  .input-group{display:flex;flex-direction:column;gap:8px;max-width:450px}
+  .input-label{font-family:'Orbitron',monospace;font-size:10px;letter-spacing:2px;color:#4b526d}
+  .text-input{background:rgba(0,0,0,0.4);border:1px solid rgba(139,92,246,0.2);padding:14px;color:#fff;font-family:monospace;font-size:13px;border-radius:2px;outline:none;width:100%}
+  .text-input:focus{border-color:#8B5CF6}
+
+  .verify-btn{align-self:flex-start;padding:12px 28px;background:transparent;border:1px solid rgba(255,255,255,0.1);color:#4b526d;font-family:'Orbitron',monospace;font-size:11px;letter-spacing:2px;cursor:not-allowed;border-radius:2px;transition:all 0.3s}
+  .verify-btn.ready{border-color:#8B5CF6;color:#fff;cursor:pointer;background:rgba(139,92,246,0.05)}
+  .verify-btn.ready:hover{background:#8B5CF6;box-shadow:0 0 15px rgba(139,92,246,0.4)}
+
+  .artifact-card{display:none;position:relative;margin:40px auto;max-width:320px;text-align:center}
+  .artifact-card.visible{display:block}
+  .artifact-inner{background:linear-gradient(135deg,rgba(139,92,246,0.15),rgba(192,132,252,0.05));border:1px solid rgba(168,85,247,0.4);border-radius:12px;padding:32px;animation:floatcard 4s ease-in-out infinite}
+  .artifact-title{font-family:'Orbitron',monospace;font-size:10px;letter-spacing:5px;color:#A855F7;margin-bottom:16px}
+  .artifact-name{font-family:'Orbitron',monospace;font-size:18px;font-weight:900;color:#fff;margin-bottom:8px}
+  .artifact-num{font-family:'Orbitron',monospace;font-size:11px;color:#6b7280;letter-spacing:3px}
+  .artifact-eye{font-size:64px;margin:20px 0}
+
+  @keyframes pulse{0%,100%{opacity:0.6}50%{opacity:1}}
+  @keyframes eyepulse{0%,100%{transform:scale(1);opacity:0.6}50%{transform:scale(1.15);opacity:1}}
+  @keyframes rotatering{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+  @keyframes floatcard{0%,100%{transform:translateY(0px)}50%{transform:translateY(-12px)}}
+</style>
+</head>
+<body>
+
+<!-- Loader Sequence -->
+<div id="loader">
+  <svg class="eye-svg" id="loaderEye" viewBox="0 0 120 80" xmlns="http://www.w3.org/2000/svg">
+    <defs><radialGradient id="irisg" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#C084FC"/><stop offset="40%" stop-color="#8B5CF6"/><stop offset="100%" stop-color="#050505"/></radialGradient></defs>
+    <path id="eyelid-top" d="M10 40 Q60 5 110 40" fill="#050505" stroke="#8B5CF6" stroke-width="1"/>
+    <path id="eyelid-bot" d="M10 40 Q60 75 110 40" fill="#050505" stroke="#8B5CF6" stroke-width="1"/>
+    <clipPath id="eyeclip"><path d="M10 40 Q60 5 110 40 Q60 75 10 40Z"/></clipPath>
+    <g clip-path="url(#eyeclip)">
+      <ellipse cx="60" cy="40" rx="50" ry="30" fill="#0a0a0a"/>
+      <circle cx="60" cy="40" r="18" fill="url(#irisg)"/>
+      <circle cx="60" cy="40" r="9" fill="#050505"/>
+    </g>
+  </svg>
+  <div id="loader-text">AWAKENING...</div>
+  <div id="loader-bar"><div id="loader-fill"></div></div>
+  <div id="loader-pct">0%</div>
+</div>
+
+<canvas id="bg"></canvas>
+
+<div id="app">
+  <!-- Hero Section Layout -->
+  <section id="hero">
+    <div class="eye-container" id="eyeWrap">
+      <div class="eye-glow"></div>
+      <div class="ring ring1"></div>
+      <div class="ring ring2"></div>
+      <div class="ring ring3"></div>
+      <svg id="mainEye" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="irisGrad" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#C084FC"/><stop offset="35%" stop-color="#8B5CF6"/><stop offset="70%" stop-color="#3b0764"/><stop offset="100%" stop-color="#050505"/></radialGradient>
+          <radialGradient id="glowGrad" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(168,85,247,0.6)"/><stop offset="100%" stop-color="rgba(168,85,247,0)"/></radialGradient>
+          <filter id="eyeBlur"><feGaussianBlur stdDeviation="2"/></filter>
+        </defs>
+        <circle cx="100" cy="100" r="80" fill="url(#glowGrad)" filter="url(#eyeBlur)" opacity="0.7"/>
+        <path id="eyeTop" d="M30 100 Q100 40 170 100" fill="#050505" stroke="#8B5CF6" stroke-width="1.5"/>
+        <path id="eyeBot" d="M30 100 Q100 160 170 100" fill="#050505" stroke="#8B5CF6" stroke-width="1.5"/>
+        <clipPath id="eyeArea"><path d="M30 100 Q100 40 170 100 Q100 160 30 100Z"/></clipPath>
+        <g clip-path="url(#eyeArea)">
+          <ellipse cx="100" cy="100" rx="70" ry="55" fill="#06020e"/>
+          <circle id="iris" cx="100" cy="100" r="38" fill="url(#irisGrad)"/>
+          <circle id="pupil" cx="100" cy="100" r="18" fill="#030005"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="title-group">
+      <div class="title-1">THE AWAKENED</div>
+      <div class="title-2">ONE VISION.</div>
+      <div class="sub">SEE BEYOND &nbsp;·&nbsp; THINK BEYOND</div>
+    </div>
+
+    <button id="cta-btn" onclick="enterQuest()">ENTER THE QUEST CHAMBER</button>
+  </section>
+
+  <!-- Interactive Quest Lineup Container -->
+  <section id="quest">
+    <div class="section-title">THE QUEST CHAMBER</div>
+    <div class="section-sub">COMPLETE SEQUENTIAL TASKS TO SECURE YOUR MINT INSCRIPTION</div>
+
+    <div class="quest-stack">
+      <!-- STEP 1 -->
+      <div class="task-row active-step" id="step-1">
+        <div class="task-header">
+          <div class="task-left">
+            <div class="task-num">01</div>
+            <div>
+              <div class="task-title-text">Follow @TheAwakened_eth on X</div>
+              <div class="task-desc-text">Connect with our core node on social layers</div>
+            </div>
+          </div>
+          <div class="task-status-badge" id="badge-1">ACTIVE</div>
+        </div>
+        <div class="task-body">
+          <a href="https://x.com/TheAwakened_eth" target="_blank" class="action-btn">FOLLOW ON X ↗</a>
+          <div class="input-group">
+            <span class="input-label">YOUR X USERNAME</span>
+            <input type="text" id="x-username" class="text-input" placeholder="@yourhandle" oninput="validateStep(1)">
+          </div>
+          <button class="verify-btn" id="btn-1" onclick="submitStep(1)">🔒 I FOLLOWED NEXT</button>
+        </div>
+      </div>
+
+      <!-- STEP 2 -->
+      <div class="task-row" id="step-2">
+        <div class="task-header">
+          <div class="task-left">
+            <div class="task-num">02</div>
+            <div>
+              <div class="task-title-text">Like & Retweet the Core Post</div>
+              <div class="task-desc-text">Broaden the signal range of the pinned transmission</div>
+            </div>
+          </div>
+          <div class="task-status-badge" id="badge-2">PENDING</div>
+        </div>
+        <div class="task-body">
+          <a href="https://x.com/TheAwakened_eth/status/2066152803140087986?s=20" target="_blank" class="action-btn">OPEN TRANSMISSION TWEET ↗</a>
+          <button class="verify-btn ready" id="btn-2" onclick="submitStep(2)">✓ VERIFY INTERACTION</button>
+        </div>
+      </div>
+
+      <!-- STEP 3 -->
+      <div class="task-row" id="step-3">
+        <div class="task-header">
+          <div class="task-left">
+            <div class="task-num">03</div>
+            <div>
+              <div class="task-title-text">Comment & Submit Proof Link</div>
+              <div class="task-desc-text">Inscribe a relevant comment, then supply the URL coordinate as proof</div>
+            </div>
+          </div>
+          <div class="task-status-badge" id="badge-3">PENDING</div>
+        </div>
+        <div class="task-body">
+          <div class="input-group">
+            <span class="input-label">PASTE REPLY COMMENT URL</span>
+            <input type="text" id="proof-link" class="text-input" placeholder="https://x.com/.../status/..." oninput="validateStep(3)">
+          </div>
+          <button class="verify-btn" id="btn-3" onclick="submitStep(3)">🔒 SUBMIT PROOF URL</button>
+        </div>
+      </div>
+
+      <!-- STEP 4 -->
+      <div class="task-row" id="step-4">
+        <div class="task-header">
+          <div class="task-left">
+            <div class="task-num">04</div>
+            <div>
+              <div class="task-title-text">Submit Your EVM Wallet Address</div>
+              <div class="task-desc-text">Provide an active ledger destination node to store tracking data</div>
+            </div>
+          </div>
+          <div class="task-status-badge" id="badge-4">PENDING</div>
+        </div>
+        <div class="task-body">
+          <div class="input-group">
+            <span class="input-label">EVM COMPATIBLE WALLET ADDRESS</span>
+            <input type="text" id="wallet-address" class="text-input" placeholder="0x..." oninput="validateStep(4)">
+          </div>
+          <button class="verify-btn" id="btn-4" onclick="submitStep(4)">🔒 IMMUTALISE DATA</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Final Success Reward UI Block -->
+    <div class="artifact-card" id="artifactCard">
+      <div class="artifact-inner">
+        <div class="artifact-title">✦ CORES BALANCED ✦</div>
+        <div class="artifact-eye">👁️</div>
+        <div class="artifact-name">TRANSMISSION SECURED</div>
+        <div class="artifact-num">LOGGED IN ACTIVE DIRECTORY</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+// Target Google Apps Script Web App Deployment Link 
+const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwMr3SBr5eb6EzKJxPd5txQL3dF0S0fnfipOGTwrig3hFh48BkAd0einuZPyz5g242acg/exec";
+
+let formData = {
+  username: '',
+  proofLink: '',
+  wallet: ''
+};
+
+function initLoader(){
+  const fill=document.getElementById('loader-fill');
+  const pct=document.getElementById('loader-pct');
+  let p=0;
+  const iv=setInterval(()=>{
+    p+=Math.random()*4+2;
+    if(p>=100){p=100;clearInterval(iv);setTimeout(()=>{document.getElementById('loader').classList.add('fade-out');document.getElementById('app').classList.add('visible');initBg();initEye();},400)}
+    fill.style.width=p+'%';
+    pct.textContent=Math.floor(p)+'%';
+  },30);
+}
+
+function initBg(){
+  const cv=document.getElementById('bg');const ctx=cv.getContext('2d');
+  cv.width=window.innerWidth;cv.height=window.innerHeight;
+  const stars=Array.from({length:100},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,r:Math.random()*1.2,v:Math.random()*0.003,a:Math.random()}));
+  function draw(){
+    ctx.fillStyle='rgba(5,5,5,0.2)';ctx.fillRect(0,0,cv.width,cv.height);
+    stars.forEach(s=>{s.a+=s.v;ctx.globalAlpha=Math.abs(Math.sin(s.a));ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill()});
+    requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+function initEye(){
+  const wrap=document.getElementById('eyeWrap');const iris=document.getElementById('iris');const pupil=document.getElementById('pupil');
+  document.addEventListener('mousemove',e=>{
+    const rect=wrap.getBoundingClientRect();const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+    const dx=e.clientX-cx,dy=e.clientY-cy;const dist=Math.sqrt(dx*dx+dy*dy);
+    const off=Math.min(dist/40,8);const nx=dist>0?dx/dist:0,ny=dist>0?dy/dist:0;
+    iris.setAttribute('cx',100+nx*off);iris.setAttribute('cy',100+ny*off);
+    pupil.setAttribute('cx',100+nx*off);pupil.setAttribute('cy',100+ny*off);
+  });
+}
+
+function enterQuest(){
+  document.getElementById('hero').style.display='none';
+  document.getElementById('quest').classList.add('active');
+}
+
+// Client Side Form Validation Rules
+function validateStep(step) {
+  if (step === 1) {
+    const val = document.getElementById('x-username').value.trim();
+    const btn = document.getElementById('btn-1');
+    if (val.length > 2) {
+      btn.classList.add('ready');
+      btn.textContent = "✓ I FOLLOWED NEXT";
+    } else {
+      btn.classList.remove('ready');
+      btn.textContent = "🔒 I FOLLOWED NEXT";
+    }
+  } else if (step === 3) {
+    const val = document.getElementById('proof-link').value.trim();
+    const btn = document.getElementById('btn-3');
+    if (val.startsWith('http')) {
+      btn.classList.add('ready');
+      btn.textContent = "✓ SUBMIT PROOF URL";
+    } else {
+      btn.classList.remove('ready');
+      btn.textContent = "🔒 SUBMIT PROOF URL";
+    }
+  } else if (step === 4) {
+    const val = document.getElementById('wallet-address').value.trim();
+    const btn = document.getElementById('btn-4');
+    if (val.startsWith('0x') && val.length >= 40) {
+      btn.classList.add('ready');
+      btn.textContent = "✓ IMMUTALISE DATA";
+    } else {
+      btn.classList.remove('ready');
+      btn.textContent = "🔒 IMMUTALISE DATA";
+    }
+  }
+}
+
+function submitStep(step) {
+  if (step === 1) {
+    const val = document.getElementById('x-username').value.trim();
+    if (val.length <= 2) return;
+    formData.username = val;
+    advanceStep(1, 2);
+  } else if (step === 2) {
+    advanceStep(2, 3);
+  } else if (step === 3) {
+    const val = document.getElementById('proof-link').value.trim();
+    if (!val.startsWith('http')) return;
+    formData.proofLink = val;
+    advanceStep(3, 4);
+  } else if (step === 4) {
+    const val = document.getElementById('wallet-address').value.trim();
+    if (!val.startsWith('0x') || val.length < 40) return;
+    formData.wallet = val;
+    
+    sendDataToGoogleSheets();
+  }
+}
+
+function advanceStep(current, next) {
+  const curRow = document.getElementById(`step-${current}`);
+  curRow.classList.remove('active-step');
+  curRow.classList.add('completed-step');
+  document.getElementById(`badge-${current}`).textContent = "✓ DONE";
+  
+  const nextRow = document.getElementById(`step-${next}`);
+  nextRow.classList.add('active-step');
+  document.getElementById(`badge-${next}`).textContent = "ACTIVE";
+}
+
+function sendDataToGoogleSheets() {
+  const lastBtn = document.getElementById('btn-4');
+  lastBtn.textContent = "STABILIZING MATRIX...";
+  lastBtn.classList.remove('ready');
+
+  // Push collected object mapping variables directly via standard raw POST
+  fetch(WEB_APP_URL, {
+    method: 'POST',
+    mode: 'no-cors', 
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(formData)
+  })
+  .then(() => {
+    const finalRow = document.getElementById('step-4');
+    finalRow.classList.remove('active-step');
+    finalRow.classList.add('completed-step');
+    document.getElementById('badge-4').textContent = "✓ DONE";
+    
+    document.getElementById('artifactCard').classList.add('visible');
+    document.getElementById('artifactCard').scrollIntoView({ behavior: 'smooth' });
+  })
+  .catch(err => {
+    console.error("Matrix Connection Error: ", err);
+    lastBtn.textContent = "RETRYING CONNECTION...";
+    lastBtn.classList.add('ready');
+  });
+}
+
+initLoader();
+</script>
+</body>
+</html>
